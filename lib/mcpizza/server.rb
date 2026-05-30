@@ -60,12 +60,10 @@ module Mcpizza
           required: ["code"],
         },
       ) do |code:, server_context:|
-        begin
-          result = executor.run(code)
-          MCP::Tool::Response.new([{ type: "text", text: JSON.generate(result) }])
-        rescue ExecutionError => e
-          MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
-        end
+        result = executor.run(code)
+        MCP::Tool::Response.new([{ type: "text", text: JSON.generate(result) }])
+      rescue ExecutionError => e
+        MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
       end
 
       MCP::Server.new(name: "mcpizza", version: "0.1.0", tools: [tool])

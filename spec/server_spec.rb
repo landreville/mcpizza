@@ -10,11 +10,6 @@ RSpec.describe Mcpizza::Server do
     ENV.replace(saved)
   end
 
-  def with_env(vars, &block)
-    vars.each { |k, v| v ? ENV[k] = v : ENV.delete(k) }
-    block.call
-  end
-
   describe ".build" do
     context "with all required env vars set" do
       before do
@@ -33,8 +28,27 @@ RSpec.describe Mcpizza::Server do
 
       it "includes the base URL in the tool description" do
         server = described_class.build
-        tool   = server.tools.values.first
+        tool   = server.tools["execute_rest_command"]
         expect(tool.description_value).to include("https://api.example.com")
+      end
+
+      describe "execute_rest_command tool" do
+        let(:tool) { described_class.build.tools["execute_rest_command"] }
+
+        it "returns a Response with JSON result on success" do
+          allow_any_instance_of(Mcpizza::Executor).to receive(:run).with("1 + 1").and_return(2)
+          response = tool.call(code: "1 + 1", server_context: nil)
+          expect(response).to be_a(MCP::Tool::Response)
+          expect(response.error?).to be(false)
+          expect(response.content.first[:text]).to eq("2")
+        end
+
+        it "returns an error Response when ExecutionError is raised" do
+          allow_any_instance_of(Mcpizza::Executor).to receive(:run).and_raise(Mcpizza::ExecutionError, "timed out")
+          response = tool.call(code: "loop {}", server_context: nil)
+          expect(response.error?).to be(true)
+          expect(response.content.first[:text]).to include("timed out")
+        end
       end
     end
 
