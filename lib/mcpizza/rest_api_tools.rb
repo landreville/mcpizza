@@ -26,18 +26,14 @@ module Mcpizza
     # When opts contains none of the reserved keys (:method, :params, :body),
     # the entire opts hash is treated as query params (e.g. fetch("/tasks", page: 2)).
     RESERVED_KEYS = %i[method params body].freeze
-    RESERVED_STRING_KEYS = %w[method params body].freeze
+    HTTP_READ_TIMEOUT = 30 # seconds
 
     def fetch(path, opts = {})
       method = (opts[:method] || opts["method"] || "GET").to_s.upcase
       body   = opts[:body]   || opts["body"]
 
-      # If opts has no reserved keys, treat it as a flat query-params hash
-      if (opts.keys.map { |k| k.is_a?(Symbol) ? k : k.to_sym } & RESERVED_KEYS).empty?
-        params = opts
-      else
-        params = opts[:params] || opts["params"] || {}
-      end
+      params = opts[:params] || opts["params"] ||
+               opts.reject { |k, _| RESERVED_KEYS.include?(k.is_a?(Symbol) ? k : k.to_sym) }
 
       req_class = HTTP_METHODS[method] or
         raise ArgumentError, "Unsupported HTTP method: #{method}"
@@ -47,6 +43,7 @@ module Mcpizza
 
       http = Net::HTTP.new(uri.host, uri.port)
       http.use_ssl = (uri.scheme == "https")
+      http.read_timeout = HTTP_READ_TIMEOUT
 
       request = req_class.new(uri)
       request["Authorization"] = "Bearer #{@auth_token}"
