@@ -90,6 +90,23 @@ RSpec.describe Mcpizza::RestApiTools do
           .to raise_error(ArgumentError, /Unsupported HTTP method/)
       end
     end
+
+    context "path security" do
+      it "raises ArgumentError if path does not start with '/'" do
+        expect { tools.fetch("tasks") }
+          .to raise_error(ArgumentError, /must start with/)
+      end
+
+      it "raises ArgumentError if path would change the target host" do
+        # "@attacker.com/exfil" is the SSRF vector: URI treats everything before
+        # "@" as userinfo and the part after as the actual host, so Net::HTTP
+        # would connect to attacker.com. The leading-slash guard catches this
+        # specific form; the host-equality guard is defense-in-depth for any
+        # future bypass that somehow passes a leading slash.
+        expect { tools.fetch("@attacker.com/exfil") }
+          .to raise_error(ArgumentError)
+      end
+    end
   end
 
   describe "#return_results" do

@@ -34,6 +34,9 @@ module Mcpizza
         # Filter open tasks
         tasks = fetch("/tasks")["body"]
         return_results(tasks.select { |t| t["status"] == "open" })
+
+        # Shorthand: non-reserved top-level keys become query params
+        fetch("/tasks", page: 1, per_page: 20)["body"]
     DESC
 
     def self.build

@@ -29,6 +29,8 @@ module Mcpizza
     HTTP_READ_TIMEOUT = 30 # seconds
 
     def fetch(path, opts = {})
+      raise ArgumentError, "path must start with '/'" unless path.start_with?("/")
+
       method = (opts[:method] || opts["method"] || "GET").to_s.upcase
       body   = opts[:body]   || opts["body"]
 
@@ -38,12 +40,18 @@ module Mcpizza
       req_class = HTTP_METHODS[method] or
         raise ArgumentError, "Unsupported HTTP method: #{method}"
 
-      uri = URI.parse(@base_url + path)
+      uri      = URI.parse(@base_url + path)
+      base_uri = URI.parse(@base_url)
+      unless uri.host == base_uri.host && uri.port == base_uri.port
+        raise ArgumentError, "path must not change the target host"
+      end
+
       uri.query = URI.encode_www_form(params) unless params.empty?
 
       http = Net::HTTP.new(uri.host, uri.port)
       http.use_ssl = (uri.scheme == "https")
       http.read_timeout = HTTP_READ_TIMEOUT
+      http.open_timeout = HTTP_READ_TIMEOUT
 
       request = req_class.new(uri)
       request["Authorization"] = "Bearer #{@auth_token}"
